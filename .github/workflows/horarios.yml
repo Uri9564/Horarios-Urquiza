@@ -1,0 +1,92 @@
+name: Actualizar y publicar Urquiza
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: horarios-urquiza
+  cancel-in-progress: false
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      publicar: ${{ steps.commit.outputs.publicar }}
+      verificacion: ${{ steps.check.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        if: github.event_name != 'push'
+        with:
+          python-version: '3.12'
+      - if: github.event_name != 'push'
+        run: pip install -r scripts/requirements.txt
+      - name: Verificar fuente oficial
+        id: check
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python scripts/update.py
+      - name: Guardar cambios validados
+        id: commit
+        run: |
+          git add public/index.html public/sw.js scripts/state.json
+          if git diff --cached --quiet; then
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              echo 'publicar=false' >> "$GITHUB_OUTPUT"
+            else
+              echo 'publicar=true' >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Actualizar cronograma o estado de verificación'
+            git push origin HEAD:main
+            echo 'publicar=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preparar GitHub Pages
+        if: steps.commit.outputs.publicar == 'true' && vars.HOST != 'vercel'
+        uses: actions/configure-pages@v5
+      - name: Empaquetar sitio para Pages
+        if: steps.commit.outputs.publicar == 'true' && vars.HOST != 'vercel'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Preparar Node para Vercel
+        if: steps.commit.outputs.publicar == 'true' && vars.HOST == 'vercel'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publicar en Vercel por CLI
+        if: steps.commit.outputs.publicar == 'true' && vars.HOST == 'vercel'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID" || { echo 'Faltan los tres secrets de Vercel'; exit 1; }
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+  pages:
+    needs: preparar
+    if: needs.preparar.outputs.publicar == 'true' && vars.HOST != 'vercel'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+  resultado:
+    needs: [preparar, pages]
+    if: always() && needs.preparar.outputs.verificacion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'No se pudo validar el PDF; se conservaron los horarios anteriores.'; exit 1
