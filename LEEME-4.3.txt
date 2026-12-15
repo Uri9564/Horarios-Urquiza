@@ -1,0 +1,33 @@
+ACTUALIZACIÓN 4.3 PARA HORARIOS URQUIZA 4.2
+
+1. En GitHub Desktop, elegí Horarios-Urquiza y la rama main. Antes de copiar,
+   hacé Fetch origin y Pull origin si aparece. Si hay ediciones propias sin
+   guardar, preservalas antes de mezclar archivos.
+2. Descomprimí el ZIP. Copiá las carpetas .github, public y scripts dentro de
+   la carpeta que abre Repository > Show in Explorer. Combiná las carpetas
+   y reemplazá los archivos coincidentes sin borrar los demás.
+3. Revisá que aparezcan .github/workflows/horarios.yml, scripts/auxiliary.py,
+   scripts/install43.py, scripts/check43.py y public/press.json.
+   Es correcto que no venga un index.html. Al subir, GitHub adapta la página
+   existente sin modificar las tablas ni el código de extracción del PDF.
+4. Escribí "Urquiza 4.3", hacé Commit to main y Push origin. No hace falta
+   Run workflow. El push ya ejecuta la verificación completa.
+5. Mirá la última ejecución en
+   https://github.com/Uri9564/Horarios-Urquiza/actions
+   Abrí Summary. El resumen informa el calendario de cada año, los paneles,
+   prensa y la prueba de interfaz. Una advertencia amarilla puede coexistir
+   con una publicación correcta. Si falla la verificación del PDF, se conservan
+   los horarios anteriores y se informa el error al final.
+6. Abrí https://uri9564.github.io/Horarios-Urquiza/ y actualizá con Ctrl+F5.
+   Buscá Noticias sobre el Urquiza. Volvé a hacer Fetch y Pull en Desktop
+   para que la copia local reciba los cambios generados por GitHub.
+
+Los paneles se consultan cada media hora según disponibilidad de GitHub.
+Si falta un parte oficial verificable no se asume normalidad. La consulta
+de X es independiente y se inicia al desplegarla. Si X no permite cargar
+el recuadro se ofrece Reintentar y el perfil oficial. Las noticias de Google
+News RSS son titulares de prensa, no partes en vivo. Vencen a las 24 horas.
+No se necesitan claves nuevas. No se incorporan credenciales de la app.
+El calendario se consulta diariamente y se conserva el anterior ante fallas.
+En días no laborables, sábado es una estimación con selección manual disponible.
+Los cambios especiales de Metrovías no se deducen de los titulares.

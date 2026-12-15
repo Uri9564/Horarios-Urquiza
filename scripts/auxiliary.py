@@ -1,5 +1,5 @@
 """Sync auxiliary public information. No third-party calls are needed by the browser."""
-import argparse, datetime as dt, json, re, unicodedata
+import os, html, shutil, argparse, datetime as dt, json, re, unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,7 +17,7 @@ def norm(s):
     return ' '.join(''.join(c for c in unicodedata.normalize('NFD',s.lower()) if unicodedata.category(c)!='Mn').split())
 
 def fetch(url,allowed):
-    req=Request(url,headers={'User-Agent':'HorariosUrquiza/4.1 (public information)','Accept':'application/json,text/html;q=0.9,*/*;q=0.5'})
+    req=Request(url,headers={'User-Agent':'HorariosUrquiza/4.3 (public information)','Accept':'application/json,text/html;q=0.9,*/*;q=0.5'})
     with urlopen(req,timeout=20) as r:
         parts=urlsplit(r.geturl())
         if parts.scheme!='https' or parts.hostname not in allowed:raise ValueError('Redirección no autorizada')
@@ -55,7 +55,7 @@ def status_parse(raw,now,source=STATUS_URL):
         if n not in ('','estado del servicio') and (not status or t!=status[-1]):status.append(t)
         if len(' '.join(status))>350:break
     message=' '.join(status).strip()
-    if not message or len(message)>350 or not re.search(r'normal|demora|interrup|limitad|suspend|cancel|servicio|obra|estacion|tren|circul',norm(message)):
+    if 'no disponible' in norm(message) or not message or len(message)>350 or not re.search(r'normal|demora|interrup|limitad|suspend|cancel|servicio|obra|estacion|tren|circul',norm(message)):
         raise ValueError('No se reconoció el mensaje de la Línea U')
     alltext=norm(' '.join(tokens))
     d=re.search(r'\b(\d{1,2}) de ('+'|'.join(MONTHS)+r') de (\d{4})\b',alltext)
@@ -80,16 +80,6 @@ def select_status(values):
     stale=[v for v in values if v['kind']=='stale']
     if stale:return max(stale,key=lambda v:dt.datetime.fromisoformat(v['source_updated_at']))
     return {'kind':'unavailable','message':'Metrovías no informa un estado verificable','source_updated_at':None,'source':STATUS_URL}
-
-def status_sync(now):
-    values=[]
-    for source in STATUS_URLS:
-        try:
-            raw=fetch(source,{'aplicacioneswp.metrovias.com.ar','metrovias.com.ar','www.metrovias.com.ar'})
-            values.append(status_parse(raw,now,source))
-        except Exception as exc:
-            print(f'Estado no disponible ({source}):',exc)
-    save(ROOT/'service.json',select_status(values))
 
 def parse_calendar(data,year,previous):
     if not isinstance(data,list):raise ValueError('Respuesta de calendario inesperada')
@@ -119,22 +109,167 @@ def parse_calendar(data,year,previous):
     if len(days)<15 or not all(days.get(a,{}).get('kind')=='holiday' for a in anchors):raise ValueError('Calendario incompleto')
     return days
 
+def report(label,detail,warning=False):
+    print(('::warning::' if warning else '')+label+' — '+detail)
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+            out.write(f'- **{label}** — {detail}\n')
+
+def annual(doc,year):
+    if isinstance(doc,dict):
+        if int(doc.get('year',year))!=year:raise ValueError('Año incorrecto')
+        regular=next((doc[k] for k in ('holidays','feriados','nationalHolidays','days','data') if isinstance(doc.get(k),list)),None)
+        if not regular:raise ValueError('Sin lista nacional')
+        rows=[(v,False) for v in regular]+[(v,True) for v in doc.get('nonWorkingDays',[])]
+    elif isinstance(doc,list):rows=[(v,False) for v in doc]
+    else:raise ValueError('Formato inválido')
+    days={}
+    for item,special in rows:
+        date=dt.date.fromisoformat(item.get('date') or item['fecha'])
+        if date.year!=year:raise ValueError('Fecha fuera de año')
+        name=(item.get('name') or item['nombre']).strip()
+        if not name:raise ValueError('Sin nombre')
+        desc=norm(name+' '+str(item.get('tipo','')))
+        if any(k in desc for k in ('judio','judia','islam','armenio','religion','provincial','musulman','hebreo','pesaj','rosh hash','kipur')):continue
+        if special or 'no laborable' in desc or 'nolaborable' in desc or 'jueves santo' in desc:
+            if not any(k in desc for k in ('turist','puente','jueves santo')):continue
+            kind='nonworking'
+        elif 'puente' in desc or 'turist' in desc:kind='uncertain'
+        else:kind='holiday'
+        days[date.isoformat()]={'name':name[:125],'kind':kind}
+    return days
+
 def calendar_sync(now):
-    path=ROOT/'calendar.json';value=json.loads(path.read_text())
+    path=ROOT/'calendar.json'
+    value=json.loads(path.read_text())
     for year in (now.year,now.year+1):
-        try:
-            old=value['years'].get(str(year),{})
-            data=json.loads(fetch(CALENDAR_URL+str(year),{'nolaborables.com.ar','www.nolaborables.com.ar'}))
-            days=parse_calendar(data,year,old.get('days',{}))
-            if old.get('days')!=days or old.get('source')!=CALENDAR_URL+str(year):
-                value['years'][str(year)]={'days':days,'source':CALENDAR_URL+str(year),'coverage':'annual','pending_special':True}
-            value['years'][str(year)]['sync']='ok'
-        except Exception as exc:
-            print(f'Calendario {year}:',exc)
-            if str(year) in value['years']:value['years'][str(year)]['sync']='unavailable'
+        old=value['years'].get(str(year),{})
+        sources=[f'https://calendariosnacionales.com/ar/v1/{year}/nacionales.json',
+                 f'https://api.argentinadatos.com/v1/feriados/{year}',CALENDAR_URL+str(year)]
+        for url in sources:
+            host=urlsplit(url).hostname
+            try:
+                data=json.loads(fetch(url,{host,'www.'+host}))
+                days=parse_calendar(data,year,old.get('days',{})) if url.startswith(CALENDAR_URL) else annual(data,year)
+                required=['01-01','03-24','04-02','05-01','05-25','06-20','07-09','12-08','12-25']
+                if not 15<=len(days)<=35 or any(days.get(f'{year}-{m}',{}).get('kind')!='holiday' for m in required):
+                    raise ValueError('Calendario incompleto')
+                # Keep previously confirmed non-working dates, including Holy Thursday.
+                for key,event in old.get('days',{}).items():
+                    if event['kind']=='nonworking' and key.startswith(str(year)+'-'):days[key]=event
+                if year==2026:
+                    for m in ('03-23','07-10','12-07'):
+                        days['2026-'+m]={'name':'Día no laborable turístico','kind':'nonworking'}
+                for key,event in list(days.items()):
+                    if 'viernes santo' in norm(event['name']):
+                        thursday=(dt.date.fromisoformat(key)-dt.timedelta(days=1)).isoformat()
+                        days.setdefault(thursday,{'kind':'nonworking','name':'Jueves Santo'})
+                value['years'][str(year)]={'days':days,'sync':'ok','source':url,'coverage':'annual','pending_special':False}
+                report(f'Calendario {year}',f'{host}, {len(days)} fechas')
+                break
+            except Exception as exc:
+                print(host,year,type(exc).__name__,str(exc)[:140])
+        else:
+            if old:old['sync']='unavailable'
+            report(f'Calendario {year}','Se conserva el calendario guardado' if old else 'Sin cobertura',True)
     save(path,value)
 
+# Only visible text and accessible image labels are considered.
+VISIBLE="""() => {
+ const a=[];
+ function visit(n){
+  if(n.nodeType===3){if(n.textContent.trim())a.push(n.textContent.trim());return}
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.tagName))return;
+  const s=getComputedStyle(n);
+  if(s.display==='none'||s.visibility==='hidden'||s.opacity==='0')return;
+  if(n.tagName==='IMG'&&n.alt)a.push(n.alt);
+  for(const c of n.childNodes)visit(c);
+ }
+ visit(document.body);return a.slice(0,1000);
+}"""
+def rendered(browser,url,now):
+    page=browser.new_page(locale='es-AR',timezone_id='America/Argentina/Buenos_Aires')
+    try:
+        page.goto(url,wait_until='domcontentloaded',timeout=23000)
+        last=None
+        for attempt in range(8):
+            page.wait_for_timeout(1250)
+            for frame in page.frames:
+                parts=urlsplit(frame.url)
+                if parts.scheme!='https' or parts.hostname not in ('aplicacioneswp.metrovias.com.ar','www.metrovias.com.ar','metrovias.com.ar'):continue
+                try:
+                    raw=''.join('<p>'+html.escape(v)+'</p>' for v in frame.evaluate(VISIBLE))
+                    result=status_parse(raw,now,url)
+                    if result['kind']!='stale':return result
+                    last=result
+                except Exception:continue
+        if last:return last
+        raise ValueError('Sin un informe visible de Línea U con fecha y hora')
+    finally:page.close()
+
+def status_sync(now):
+    values=[]
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            chrome=shutil.which('google-chrome') or shutil.which('chromium')
+            browser=pw.chromium.launch(executable_path=chrome,headless=True,chromium_sandbox=True)
+            try:
+                for i,url in enumerate((*STATUS_URLS,'https://metrovias.com.ar/'),1):
+                    try:
+                        item=rendered(browser,url,now)
+                        values.append(item)
+                        report('Panel '+str(i),item['kind']+' '+item['source_updated_at'])
+                    except Exception as exc:
+                        print(url,str(exc)[:160])
+                        report('Panel '+str(i),'Sin informe verificable')
+            finally:browser.close()
+    except Exception as exc:
+        print('Navegador:',str(exc)[:300])
+        report('Navegador','Sin acceso dinámico. Se intenta el HTML público.',True)
+    if not values:
+        for url in STATUS_URLS:
+            try:values.append(status_parse(fetch(url,{'aplicacioneswp.metrovias.com.ar'}),now,url))
+            except Exception as exc:print(url,str(exc)[:150])
+    chosen=select_status(values)
+    report('Estado de la línea',chosen['kind'],chosen['kind'] not in ('normal','notice'))
+    save(ROOT/'service.json',chosen)
+
+def headlines(now):
+    from email.utils import parsedate_to_datetime
+    import xml.etree.ElementTree as ET
+    from urllib.parse import urlencode
+    url='https://news.google.com/rss/search?'+urlencode({'q':'("Tren Urquiza" OR "Línea Urquiza") when:1d','hl':'es-419','gl':'AR','ceid':'AR:es-419'})
+    try:
+        raw=fetch(url,{'news.google.com'})
+        if '<!ENTITY' in raw.upper():raise ValueError('XML inválido')
+        root=ET.fromstring(raw)
+        if root.find('channel') is None:raise ValueError('Sin canal RSS')
+        items=[]
+        for node in root.findall('channel/item'):
+            title=node.findtext('title','').strip()
+            link=node.findtext('link','')
+            try:date=parsedate_to_datetime(node.findtext('pubDate','')).astimezone(ZONE)
+            except Exception:continue
+            if not 0<=(now-date).total_seconds()<86400:continue
+            if not link.startswith('https://news.google.com/rss/articles/'):continue
+            if not re.search(r'(tren|linea|ferrocarril) urquiza',norm(title)):continue
+            if not re.search('demora|servicio|limitad|interrump|suspend|horario|paro|cancel|circula|cronograma|normaliz|obras|corte',norm(title)):continue
+            items.append({'title':title[:210],'url':link,'date':date.isoformat()})
+        items=sorted(items,key=lambda i:i['date'],reverse=True)[:3]
+        save(ROOT/'press.json',{'items':items,'ok':True})
+        report('Prensa',str(len(items))+' titulares de las últimas 24 horas')
+    except Exception as exc:
+        print(str(exc)[:160])
+        report('Prensa','No se pudo consultar el canal de noticias',True)
+        path=ROOT/'press.json'
+        old=json.loads(path.read_text()) if path.exists() else {}
+        save(path,{'ok':False,'items':old.get('items',[])})
+
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--status',action='store_true');p.add_argument('--calendar',action='store_true');a=p.parse_args();now=dt.datetime.now(ZONE)
-    if a.status:status_sync(now)
-    if a.calendar:calendar_sync(now)
+    now=dt.datetime.now(ZONE)
+    import sys
+    if '--calendar' in sys.argv:calendar_sync(now)
+    if '--status' in sys.argv:
+        status_sync(now)
+        headlines(now)

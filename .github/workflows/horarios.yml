@@ -24,27 +24,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Aplicar mejora sin reemplazar los horarios
+        run: python3 scripts/install43.py
       - uses: actions/setup-python@v5
-        if: github.event_name != 'push'
         with:
           python-version: '3.12'
-      - if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
+      - if: github.event_name != 'schedule' || github.event.schedule == '23 10 * * *'
         run: pip install -r scripts/requirements.txt
       - name: Verificar fuente oficial
         id: check
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
+        if: github.event_name != 'schedule' || github.event.schedule == '23 10 * * *'
         continue-on-error: true
         run: python scripts/update.py
       - name: Sincronizar calendario
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
+        if: github.event_name != 'schedule' || github.event.schedule == '23 10 * * *'
         run: python scripts/auxiliary.py --calendar
-      - name: Consultar estado de la Línea U
-        if: github.event_name != 'push'
+      - name: Preparar navegador para los paneles dinámicos
+        run: python -m pip install playwright==1.51.0 || echo "::warning::Se usará el modo HTML"
+      - name: Consultar estado de la Línea U y noticias
         run: python scripts/auxiliary.py --status
+      - name: Comprobar la web y el recuadro de X
+        if: github.event_name != 'schedule'
+        run: python scripts/check43.py
       - name: Guardar cambios validados
         id: commit
         run: |
-          git add public/index.html public/sw.js public/calendar.json public/service.json scripts/state.json
+          git add public/press.json public/index.html public/sw.js public/calendar.json public/service.json scripts/state.json
           if git diff --cached --quiet; then
             if [ "$GITHUB_EVENT_NAME" = schedule ]; then
               echo 'publicar=false' >> "$GITHUB_OUTPUT"
