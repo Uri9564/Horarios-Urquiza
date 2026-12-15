@@ -132,7 +132,7 @@ def discover():
         def handle_endtag(self, tag):
             if tag == 'a' and self.href:
                 url = urljoin(SOURCE, self.href)
-                url = urlsplit(url)._replace(fragment='').geturl()
+                url = urlsplit(url)._replace(scheme='https', fragment='').geturl()
                 if allowed(url) and urlsplit(url).path.lower().endswith('.pdf'):
                     label = ' '.join(' '.join(self.label).upper().split())
                     self.results.append((url, label))
