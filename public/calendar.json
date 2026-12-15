@@ -18,7 +18,7 @@
       },
       "pending_special": false,
       "source": "https://www.argentina.gob.ar/feriados",
-      "sync": "seed"
+      "sync": "unavailable"
     },
     "2027": {
       "coverage": "annual",
@@ -94,7 +94,7 @@
       },
       "pending_special": true,
       "source": "https://www.argentina.travel/novedades/feriados-en-argentina-2027-calendario-para-planificar-tu-viaje",
-      "sync": "seed"
+      "sync": "unavailable"
     }
   }
 }
