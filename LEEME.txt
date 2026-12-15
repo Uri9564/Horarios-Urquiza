@@ -1,0 +1,4 @@
+HORARIOS URQUIZA 3.0
+Abrí INSTRUCTIVO.md (también se puede leer con el Bloc de notas).
+Incluye instalación desde cero en GitHub Pages o Vercel y activación de la actualización automática.
+Para probar la web localmente, abrí public/index.html. No necesitás instalar las versiones anteriores.
