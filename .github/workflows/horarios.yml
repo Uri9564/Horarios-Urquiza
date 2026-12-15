@@ -4,6 +4,7 @@ on:
     branches: [main]
   schedule:
     - cron: '23 10 * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -27,17 +28,23 @@ jobs:
         if: github.event_name != 'push'
         with:
           python-version: '3.12'
-      - if: github.event_name != 'push'
+      - if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
         run: pip install -r scripts/requirements.txt
       - name: Verificar fuente oficial
         id: check
-        if: github.event_name != 'push'
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
         continue-on-error: true
         run: python scripts/update.py
+      - name: Sincronizar calendario
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 10 * * *'
+        run: python scripts/auxiliary.py --calendar
+      - name: Consultar estado de la Línea U
+        if: github.event_name != 'push'
+        run: python scripts/auxiliary.py --status
       - name: Guardar cambios validados
         id: commit
         run: |
-          git add public/index.html public/sw.js scripts/state.json
+          git add public/index.html public/sw.js public/calendar.json public/service.json scripts/state.json
           if git diff --cached --quiet; then
             if [ "$GITHUB_EVENT_NAME" = schedule ]; then
               echo 'publicar=false' >> "$GITHUB_OUTPUT"

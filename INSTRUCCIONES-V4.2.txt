@@ -1,0 +1,82 @@
+HORARIOS URQUIZA — ACTUALIZACIÓN 4.2
+===================================
+
+No hace falta crear otro repositorio, configurar Vercel ni cambiar permisos.
+Esta actualización está hecha para Uri9564/Horarios-Urquiza.
+
+INSTALACIÓN CON GITHUB DESKTOP
+1. Abrí GitHub Desktop y seleccioná Horarios-Urquiza (rama main).
+2. Tocá Fetch origin y, si aparece Pull origin, tocá también Pull origin.
+   Es importante para traer las correcciones que hiciste desde GitHub.
+3. Tocá Repository > Show in Explorer (o Ctrl+Shift+F).
+4. Descomprimí Actualizacion-Urquiza-4.2.zip en una carpeta aparte.
+5. Copiá TODO el contenido descomprimido (.github, public, scripts y este
+   instructivo) dentro de la carpeta del repositorio, NO la carpeta contenedora.
+   Si Windows pregunta, elegí reemplazar los archivos coincidentes.
+   No borres las carpetas existentes: conservá los iconos, manifest,
+   scripts/requirements.txt y scripts/state.json.
+6. Volvé a GitHub Desktop. Revisá los cambios; escribí "Version 4.2"
+   en Summary y hacé Commit to main. Después tocá Push origin.
+7. Entrá a https://github.com/Uri9564/Horarios-Urquiza/actions/workflows/horarios.yml
+   Esperá a que el push termine. Luego tocá Run workflow > Run workflow.
+   En el detalle de la ejecución podés desplegar los pasos de verificación.
+8. Abrí https://uri9564.github.io/Horarios-Urquiza/ y recargá con Ctrl+F5.
+   Si tenías la web instalada en el celular, cerrala y abrila de nuevo.
+   Si todavía se ve antigua, puede ser necesario borrar los datos del sitio.
+
+QUÉ HACE LA ACTUALIZACIÓN
+- Comprueba el PDF todos los días, con horario programado 07:23 de Argentina.
+  Mantiene la validación del formato y la corrección http -> https.
+- Registra una verificación verdaderamente realizada al menos cada siete días
+  de funcionamiento, o antes cuando cambia el resultado. No inventa fechas.
+  Eso genera actividad útil en el repositorio y ayuda a evitar que GitHub
+  deshabilite ejecuciones programadas por 60 días de inactividad.
+  Si falla la fuente oficial, informa el problema y conserva los horarios.
+- Cada media hora intenta obtener el estado de la Línea U de los dos paneles
+  públicos de Metrovías, incluido el que usa la aplicación Alley Soft.
+  Elige el informe verificable más reciente; si los paneles discrepan con
+  la misma hora de actualización, informa que no hay un estado comprobado.
+  Solo muestra el informe cuando la fuente identifica la línea y tiene fecha
+  y hora comprobables de hasta 90 minutos. El botón Recargar lee el último
+  informe publicado, no obliga a Metrovías a actualizarlo. Si está desactualizado
+  o no responde, aparece "Estado no disponible o sin información reciente".
+  No se presentan ubicaciones de trenes ni demoras estimadas como datos reales.
+  Los paneles oficiales actualmente pueden no ofrecer información utilizable.
+- Abrí "Avisos de Metrovías" para consultar las publicaciones de @Metrovias
+  directamente dentro de la web mediante el widget oficial de X. Solo carga
+  X al abrir la sección: no afecta la carga inicial de horarios. No precisa
+  API ni credenciales nuevas. Si X bloquea la carga o no muestra publicaciones,
+  podés reintentar o usar el enlace directo a la cuenta oficial. Los avisos
+  no se convierten automáticamente en estados del servicio. Revisá sus fechas.
+- Al tocar "Otra hora", aparece un único desplegable de 00:00 a 23:00,
+  en pasos de una hora. Muestra los próximos trenes a partir de la hora elegida.
+  La selección actualiza inmediatamente los horarios; no hay que escribir ni
+  tocar Consultar. "Ahora" y "Todo el día" ocultan los desplegables.
+- El día se elige automáticamente usando la fecha de Argentina. Feriado
+  nacional = cronograma de feriado; día no laborable general = sábado
+  estimado (domingo si cae domingo); puente ambiguo = régimen sin confirmar.
+  El menú manual sigue disponible para anuncios especiales de Metrovías.
+- Consulta diariamente un servicio externo de calendario argentino, con
+  comprobaciones mínimas, para el año actual y el siguiente. Incluye fechas de
+  diciembre de 2026 y calendario general 2027 como respaldo. Los nuevos días
+  turísticos y anuncios especiales pueden requerir actualización posterior.
+
+NOTAS IMPORTANTES
+GitHub Actions programa ejecuciones con posible demora y las puede detener
+por inactividad o errores. No hace falta visitar la web para mantenerla.
+Visitar la web no equivale a actividad del repositorio.
+La información de calendario no confirma qué régimen especial decide usar
+Metrovías. El criterio de sábado en días no laborables es orientativo.
+La actualización no necesita claves ni tokens nuevos. GitHub Pages conserva
+el mismo enlace. La verificación del PDF que ya te funcionaba se mantiene.
+
+FUENTES
+https://www.metrovias.com.ar/
+https://aplicacioneswp.metrovias.com.ar/estadolineasemova/desktop.html?v=2
+https://aplicacioneswp.metrovias.com.ar/estadolineas/desktop.html
+https://x.com/Metrovias
+https://www.argentina.gob.ar/feriados
+https://nolaborables.com.ar/api/v2/feriados/2027
+
+Esta actualización incluye los cambios de la versión 4.0. Si todavía no la
+instalaste, podés actualizar directamente desde la versión 3.0.

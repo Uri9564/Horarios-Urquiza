@@ -95,11 +95,23 @@ def parse_pdf(raw, template=None):
     return data,dates[0],fingerprints
 
 class Links(HTMLParser):
-    def __init__(self):super().__init__();self.links=[]
+    def __init__(self):
+        super().__init__()
+        self.href=None; self.label=[]; self.results=[]
     def handle_starttag(self,tag,attrs):
         if tag=='a':
-            href=dict(attrs).get('href')
-            if href:self.links.append(urljoin(SOURCE,href))
+            self.href=dict(attrs).get('href');self.label=[]
+    def handle_data(self,data):
+        if self.href:self.label.append(data)
+    def handle_endtag(self,tag):
+        if tag=='a' and self.href:
+            parts=urlsplit(urljoin(SOURCE,self.href))
+            if parts.scheme=='http' and parts.hostname in ('metrovias.com.ar','www.metrovias.com.ar'):
+                parts=parts._replace(scheme='https')
+            url=parts._replace(fragment='').geturl()
+            if allowed(url) and parts.path.lower().endswith('.pdf'):
+                self.results.append((url,' '.join(' '.join(self.label).upper().split())))
+            self.href=None
 def allowed(url):
     p=urlsplit(url);return p.scheme=='https' and p.hostname in ('metrovias.com.ar','www.metrovias.com.ar') and p.port in (None,443) and not p.username
 
@@ -113,16 +125,38 @@ def download(url,limit):
 
 def discover():
     p=Links();p.feed(download(SOURCE,3_000_000).decode('utf-8',errors='replace'))
-    urls=sorted({u for u in p.links if allowed(u) and urlsplit(u).path.lower().endswith('.pdf') and ('horario' in urlsplit(u).path.lower() or 'urquiza' in urlsplit(u).path.lower())})
+    exact=sorted({u for u,label in p.results if 'HORARIOS DEL SERVICIO' in label})
+    if len(exact)==1:return exact[0]
+    urls=sorted({u for u,label in p.results if 'horario' in urlsplit(u).path.lower() and 'urquiza' in urlsplit(u).path.lower()})
+    print('PDF encontrados:',urls)
     require(len(urls)==1,'No se encontró un único PDF oficial de horarios')
     return urls[0]
 
-def update_html(data,date,url,message):
+def recorded_recently(value,today):
+    try:return 0 <= (today-dt.date.fromisoformat(value)).days < 7
+    except (ValueError,TypeError):return False
+
+def record_check(state,today,success):
+    # The recorded date is a real check, not a fabricated heartbeat.
+    prior=state.get('check_ok')
+    if not recorded_recently(state.get('last_attempt'),today) or prior is not success:
+        state['last_attempt']=today.isoformat()
+        if success:state['last_verified']=today.isoformat()
+    elif success and not recorded_recently(state.get('last_verified'),today):
+        state['last_verified']=today.isoformat()
+    state['check_ok']=success
+
+def check_label(state):
+    v=state.get('last_verified')
+    return 'Última verificación registrada: '+dt.date.fromisoformat(v).strftime('%d/%m/%Y') if v else 'Primera verificación pendiente'
+
+def update_html(data,date,url,message,verification):
     txt=INDEX.read_text(); date_str=date.strftime('%d/%m/%Y')
     txt,n=re.subn(r'^const DATA=.*?;$',lambda _: 'const DATA='+json.dumps(data,separators=(',',':'))+';',txt,flags=re.M);require(n==1,'No se encontró DATA')
     txt,n=re.subn(r'(<strong id="validity">).*?(</strong>)',lambda m:m[1]+date_str+m[2],txt);require(n==1,'No se encontró fecha en HTML')
     txt,n=re.subn(r'(<a id="officialPdf" href=").*?(" target=)',lambda m:m[1]+html.escape(url,quote=True)+m[2],txt);require(n==1,'No se encontró enlace en HTML')
     txt,n=re.subn(r'(<p id="updateStatus"[^>]*>).*?(</p>)',lambda m:m[1]+html.escape(message)+m[2],txt);require(n==1,'No se encontró indicador')
+    txt,n=re.subn(r'(<p id="lastCheck"[^>]*>).*?(</p>)',lambda m:m[1]+html.escape(verification)+m[2],txt);require(n==1,'No se encontró fecha de verificación')
     if txt!=INDEX.read_text():
         INDEX.write_text(txt);sw=SW.read_text();sw=re.sub(r"const CACHE='[^']+'", "const CACHE='urquiza-"+hashlib.sha256(txt.encode()).hexdigest()[:14]+"'",sw);SW.write_text(sw)
 
@@ -144,6 +178,6 @@ def main():
                 data=new_data;old_date=date;url=candidate;state.update(valid_from=date.isoformat(),url=url,sha256=digest);message='Fuente oficial comprobada · verificación automática diaria.'
     except Exception as e:
         print('REVISAR:',str(e),file=sys.stderr);message='No se pudo verificar el cronograma oficial. Se muestran los últimos horarios válidos.'
-        update_html(data,old_date,url,message);raise
-    update_html(data,old_date,url,message);STATE.write_text(json.dumps(state,indent=2,ensure_ascii=False)+'\n')
+        record_check(state,today,False);update_html(data,old_date,url,message,check_label(state));STATE.write_text(json.dumps(state,indent=2,ensure_ascii=False)+'\n');raise
+    record_check(state,today,True);update_html(data,old_date,url,message,check_label(state));STATE.write_text(json.dumps(state,indent=2,ensure_ascii=False)+'\n')
 if __name__=='__main__':main()

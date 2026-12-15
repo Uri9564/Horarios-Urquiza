@@ -1,0 +1,100 @@
+{
+  "years": {
+    "2026": {
+      "coverage": "december",
+      "days": {
+        "2026-12-07": {
+          "kind": "nonworking",
+          "name": "Día no laborable turístico"
+        },
+        "2026-12-08": {
+          "kind": "holiday",
+          "name": "Inmaculada Concepción"
+        },
+        "2026-12-25": {
+          "kind": "holiday",
+          "name": "Navidad"
+        }
+      },
+      "pending_special": false,
+      "source": "https://www.argentina.gob.ar/feriados",
+      "sync": "seed"
+    },
+    "2027": {
+      "coverage": "annual",
+      "days": {
+        "2027-01-01": {
+          "kind": "holiday",
+          "name": "Año Nuevo"
+        },
+        "2027-02-08": {
+          "kind": "holiday",
+          "name": "Carnaval"
+        },
+        "2027-02-09": {
+          "kind": "holiday",
+          "name": "Carnaval"
+        },
+        "2027-03-24": {
+          "kind": "holiday",
+          "name": "Día de la Memoria"
+        },
+        "2027-03-25": {
+          "kind": "nonworking",
+          "name": "Jueves Santo"
+        },
+        "2027-03-26": {
+          "kind": "holiday",
+          "name": "Viernes Santo"
+        },
+        "2027-04-02": {
+          "kind": "holiday",
+          "name": "Malvinas"
+        },
+        "2027-05-01": {
+          "kind": "holiday",
+          "name": "Día del Trabajador"
+        },
+        "2027-05-25": {
+          "kind": "holiday",
+          "name": "Revolución de Mayo"
+        },
+        "2027-06-20": {
+          "kind": "holiday",
+          "name": "Manuel Belgrano"
+        },
+        "2027-06-21": {
+          "kind": "holiday",
+          "name": "Martín Miguel de Güemes"
+        },
+        "2027-07-09": {
+          "kind": "holiday",
+          "name": "Día de la Independencia"
+        },
+        "2027-08-16": {
+          "kind": "holiday",
+          "name": "José de San Martín"
+        },
+        "2027-10-11": {
+          "kind": "holiday",
+          "name": "Diversidad Cultural"
+        },
+        "2027-11-20": {
+          "kind": "holiday",
+          "name": "Soberanía Nacional"
+        },
+        "2027-12-08": {
+          "kind": "holiday",
+          "name": "Inmaculada Concepción"
+        },
+        "2027-12-25": {
+          "kind": "holiday",
+          "name": "Navidad"
+        }
+      },
+      "pending_special": true,
+      "source": "https://www.argentina.travel/novedades/feriados-en-argentina-2027-calendario-para-planificar-tu-viaje",
+      "sync": "seed"
+    }
+  }
+}
