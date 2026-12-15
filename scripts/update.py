@@ -111,11 +111,56 @@ def download(url,limit):
             buf.extend(c);require(len(buf)<=limit,'Archivo demasiado grande')
         return bytes(buf)
 
+
 def discover():
-    p=Links();p.feed(download(SOURCE,3_000_000).decode('utf-8',errors='replace'))
-    urls=sorted({u for u in p.links if allowed(u) and urlsplit(u).path.lower().endswith('.pdf') and ('horario' in urlsplit(u).path.lower() or 'urquiza' in urlsplit(u).path.lower())})
-    require(len(urls)==1,'No se encontró un único PDF oficial de horarios')
+    class PDFLinks(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.href = None
+            self.label = []
+            self.results = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == 'a':
+                self.href = dict(attrs).get('href')
+                self.label = []
+
+        def handle_data(self, data):
+            if self.href:
+                self.label.append(data)
+
+        def handle_endtag(self, tag):
+            if tag == 'a' and self.href:
+                url = urljoin(SOURCE, self.href)
+                url = urlsplit(url)._replace(fragment='').geturl()
+                if allowed(url) and urlsplit(url).path.lower().endswith('.pdf'):
+                    label = ' '.join(' '.join(self.label).upper().split())
+                    self.results.append((url, label))
+                self.href = None
+
+    parser = PDFLinks()
+    parser.feed(download(SOURCE, 3_000_000).decode('utf-8', errors='replace'))
+
+    exact = sorted({
+        url for url, label in parser.results
+        if 'HORARIOS DEL SERVICIO' in label
+    })
+
+    if len(exact) == 1:
+        print('PDF oficial:', exact[0])
+        return exact[0]
+
+    urls = sorted({
+        url for url, label in parser.results
+        if 'horario' in url.lower() and 'urquiza' in url.lower()
+    })
+
+    print('PDF encontrados:', urls)
+    require(len(urls) == 1, 'No se pudo identificar un unico PDF oficial')
     return urls[0]
+
+
+
 
 def update_html(data,date,url,message):
     txt=INDEX.read_text(); date_str=date.strftime('%d/%m/%Y')
