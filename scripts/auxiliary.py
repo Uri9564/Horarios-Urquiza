@@ -195,6 +195,8 @@ def rendered(browser,url,now):
         for attempt in range(8):
             page.wait_for_timeout(1250)
             for frame in page.frames:
+                if attempt==7 and url=='https://metrovias.com.ar/':
+                    print('Panel público',urlsplit(frame.url).hostname, frame.locator('body').inner_text(timeout=1500)[:250].replace('\n',' '))
                 parts=urlsplit(frame.url)
                 if parts.scheme!='https' or parts.hostname not in ('aplicacioneswp.metrovias.com.ar','www.metrovias.com.ar','metrovias.com.ar'):continue
                 try:
@@ -240,31 +242,39 @@ def headlines(now):
     import xml.etree.ElementTree as ET
     from urllib.parse import urlencode
     url='https://news.google.com/rss/search?'+urlencode({'q':'("Tren Urquiza" OR "Línea Urquiza") when:1d','hl':'es-419','gl':'AR','ceid':'AR:es-419'})
-    try:
-        raw=fetch(url,{'news.google.com'})
-        if '<!ENTITY' in raw.upper():raise ValueError('XML inválido')
-        root=ET.fromstring(raw)
-        if root.find('channel') is None:raise ValueError('Sin canal RSS')
-        items=[]
-        for node in root.findall('channel/item'):
-            title=node.findtext('title','').strip()
-            link=node.findtext('link','')
-            try:date=parsedate_to_datetime(node.findtext('pubDate','')).astimezone(ZONE)
-            except Exception:continue
-            if not 0<=(now-date).total_seconds()<86400:continue
-            if not link.startswith('https://news.google.com/rss/articles/'):continue
-            if not re.search(r'(tren|linea|ferrocarril) urquiza',norm(title)):continue
-            if not re.search('demora|servicio|limitad|interrump|suspend|horario|paro|cancel|circula|cronograma|normaliz|obras|corte',norm(title)):continue
-            items.append({'title':title[:210],'url':link,'date':date.isoformat()})
-        items=sorted(items,key=lambda i:i['date'],reverse=True)[:3]
-        save(ROOT/'press.json',{'items':items,'ok':True})
-        report('Prensa',str(len(items))+' titulares de las últimas 24 horas')
-    except Exception as exc:
-        print(str(exc)[:160])
-        report('Prensa','No se pudo consultar el canal de noticias',True)
-        path=ROOT/'press.json'
-        old=json.loads(path.read_text()) if path.exists() else {}
-        save(path,{'ok':False,'items':old.get('items',[])})
+    path=ROOT/'press.json'
+    old=json.loads(path.read_text()) if path.exists() else {}
+    items={}
+    def keep(entry):
+        try:
+            age=(now-dt.datetime.fromisoformat(entry['date'])).total_seconds()
+            if 0<=age<86400:items[entry['url']]=entry
+        except (KeyError,ValueError,TypeError):pass
+    for item in old.get('items',[]):keep(item)
+    sources=[]
+    for feed,host in [('https://enelsubte.com/noticias/category/ferrocarriles/urquiza/feed/','enelsubte.com'),(url,'news.google.com')]:
+        try:
+            raw=fetch(feed,{host,'www.'+host})
+            if '<!ENTITY' in raw.upper():raise ValueError('XML inválido')
+            root=ET.fromstring(raw)
+            if root.find('channel') is None:raise ValueError('Sin canal RSS')
+            for node in root.findall('channel/item'):
+                title=node.findtext('title','').strip()
+                link=node.findtext('link','')
+                if not title or not link.startswith('https://'+host+'/'):continue
+                try:date=parsedate_to_datetime(node.findtext('pubDate','')).astimezone(ZONE)
+                except Exception:continue
+                if host=='news.google.com':
+                    if not re.search(r'(tren|linea|ferrocarril) urquiza',norm(title)):continue
+                    if not re.search('demora|servicio|limitad|interrump|suspend|horario|paro|cancel|circula|cronograma|normaliz|obras|corte',norm(title)):continue
+                else:title+=' · enelSubte'
+                keep({'title':title[:210],'url':link,'date':date.isoformat()})
+            sources.append(host)
+            print('RSS disponible',host)
+        except Exception as exc:print('RSS',host,str(exc)[:140])
+    recent=sorted(items.values(),key=lambda i:i['date'],reverse=True)[:3]
+    save(path,{'ok':bool(sources),'items':recent,'sources':sources})
+    report('Prensa',(', '.join(sources) or 'Sin conexión')+f' · {len(recent)} titulares recientes',not sources)
 
 if __name__=='__main__':
     now=dt.datetime.now(ZONE)

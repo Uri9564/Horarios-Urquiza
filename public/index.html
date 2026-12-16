@@ -74,9 +74,9 @@ $('refreshService').onclick=refreshService;
 let pressData=null;
 function renderPress(){
  const box=$('pressList');box.replaceChildren();
- const items=(pressData?.items||[]).filter(n=>typeof n.title==='string'&&typeof n.url==='string'&&n.url.startsWith('https://news.google.com/rss/articles/')&&Date.now()>=Date.parse(n.date)&&Date.now()-Date.parse(n.date)<86400000);
+ const items=(pressData?.items||[]).filter(n=>typeof n.title==='string'&&typeof n.url==='string'&&(n.url.startsWith('https://news.google.com/rss/articles/')||n.url.startsWith('https://enelsubte.com/noticias/'))&&Date.now()>=Date.parse(n.date)&&Date.now()-Date.parse(n.date)<86400000);
  $('pressTitle').textContent='Noticias sobre el Urquiza'+(items.length?' ('+items.length+')':'');
- if(!items.length){box.textContent=pressData?.ok?'Sin titulares recientes sobre el servicio.':'No se pudieron actualizar las noticias.';return}
+ if(!items.length){box.textContent=pressData?.ok?'Sin titulares de las últimas 24 h en las fuentes consultadas.':'No se pudieron actualizar las noticias.';return}
  for(const n of items){
  const a=document.createElement('a');a.textContent=n.title;a.href=n.url;a.target='_blank';a.rel='noopener noreferrer';
  const stamp=document.createElement('small');stamp.textContent=new Date(n.date).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short'});
@@ -103,9 +103,9 @@ function showNotices(force=false){
   if(attempt!==noticesAttempt||noticesState!=='loading')return;
   clearTimeout(timeout);clearInterval(poll);observer?.disconnect();
   noticesState=ok?'ready':'failed';
-  message.textContent=ok?'':'X no mostró publicaciones. Podés reintentar o consultar las noticias debajo.';
+  message.textContent=ok?'':'X no pudo mostrar los avisos. Consultá la cuenta oficial o las noticias debajo.';
   retry.hidden=false;retry.textContent=ok?'Actualizar avisos':'Reintentar';
-  if(!ok)host.replaceChildren();
+  if(!ok){host.replaceChildren();$('press').open=true;renderPress()}
  }
  // A generated frame proves the embed was initialized, not that its posts
  // are current. Never use this result to label the train normal or delayed.
