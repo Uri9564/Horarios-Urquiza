@@ -1,6 +1,6 @@
 {
-  "kind": "unavailable",
-  "message": "Metrovías no informa un estado verificable",
-  "source": "https://aplicacioneswp.metrovias.com.ar/estadolineasemova/desktop.html?v=2",
-  "source_updated_at": null
+  "kind": "normal",
+  "message": "Normal",
+  "source": "https://metrovias.com.ar/",
+  "source_updated_at": "2026-12-15T21:07:00-03:00"
 }
