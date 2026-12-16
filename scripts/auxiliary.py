@@ -55,7 +55,7 @@ def status_parse(raw,now,source=STATUS_URL):
         if n not in ('','estado del servicio') and (not status or t!=status[-1]):status.append(t)
         if len(' '.join(status))>350:break
     message=' '.join(status).strip()
-    if 'no disponible' in norm(message) or not message or len(message)>350 or not re.search(r'normal|demora|interrup|limitad|suspend|cancel|servicio|obra|estacion|tren|circul',norm(message)):
+    if 'no disponible' in norm(message) or not message or len(message)>350 or not re.search(r'normal|demora|interru|limitad|suspend|cancel|servicio|obra|estacion|tren|circul|retras|parcial|reducid|sin frecuencia',norm(message)):
         raise ValueError('No se reconoció el mensaje de la Línea U')
     alltext=norm(' '.join(tokens))
     d=re.search(r'\b(\d{1,2}) de ('+'|'.join(MONTHS)+r') de (\d{4})\b',alltext)
@@ -187,6 +187,18 @@ VISIBLE="""() => {
  }
  visit(document.body);return a.slice(0,1000);
 }"""
+def parse_urquiza(text,now):
+    flat=norm(text)
+    match=re.search(r'\blinea urquiza\s+estado del servicio\s*:?\s*[•·\-]?\s*(.{1,350}?)\s+ultima actualizacion\s*:?\s*(\d{1,2}:\d{2})',flat)
+    date=re.search(r'\b\d{1,2} de [a-z]+ de \d{4}\b',flat)
+    if not match or not date or flat.count('estado del servicio')!=1:
+        raise ValueError('Parte de la Línea Urquiza incompleto')
+    message=match[1].strip().capitalize()
+    if re.search(r'no disponible|sin informacion|sin datos|sin reporte',norm(message)):
+        raise ValueError('Sin datos oficiales')
+    doc='<p>Linea U</p><p>'+html.escape(message)+'</p><p>'+date[0]+'</p><p>Ultima actualizacion '+match[2]+'</p>'
+    return status_parse(doc,now,'https://metrovias.com.ar/')
+
 def rendered(browser,url,now):
     page=browser.new_page(locale='es-AR',timezone_id='America/Argentina/Buenos_Aires')
     try:
@@ -195,9 +207,14 @@ def rendered(browser,url,now):
         for attempt in range(8):
             page.wait_for_timeout(1250)
             for frame in page.frames:
-                if attempt==7 and url=='https://metrovias.com.ar/':
-                    print('Panel público',urlsplit(frame.url).hostname, frame.locator('body').inner_text(timeout=1500)[:250].replace('\n',' '))
                 parts=urlsplit(frame.url)
+                if parts.scheme=='https' and parts.hostname=='info.metrovias.com.ar':
+                    try:
+                        last=parse_urquiza(frame.locator('body').inner_text(timeout=1600),now)
+                        if last['kind']!='stale':return last
+                    except Exception as exc:
+                        if attempt==7:print('Panel Urquiza:',str(exc)[:100])
+                    continue
                 if parts.scheme!='https' or parts.hostname not in ('aplicacioneswp.metrovias.com.ar','www.metrovias.com.ar','metrovias.com.ar'):continue
                 try:
                     raw=''.join('<p>'+html.escape(v)+'</p>' for v in frame.evaluate(VISIBLE))
@@ -217,11 +234,12 @@ def status_sync(now):
             chrome=shutil.which('google-chrome') or shutil.which('chromium')
             browser=pw.chromium.launch(executable_path=chrome,headless=True,chromium_sandbox=True)
             try:
-                for i,url in enumerate((*STATUS_URLS,'https://metrovias.com.ar/'),1):
+                for i,url in enumerate(('https://metrovias.com.ar/',*STATUS_URLS),1):
                     try:
                         item=rendered(browser,url,now)
                         values.append(item)
                         report('Panel '+str(i),item['kind']+' '+item['source_updated_at'])
+                        if i==1 and item['kind'] in ('normal','notice'):break
                     except Exception as exc:
                         print(url,str(exc)[:160])
                         report('Panel '+str(i),'Sin informe verificable')
