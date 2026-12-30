@@ -1,13 +1,14 @@
 {
   "items": [
     {
-      "date": "2026-12-30T01:06:25-03:00",
+      "date": "2026-12-30T13:18:03-03:00",
       "title": "Línea Urquiza: dos consorcios compiten por las obras de renovación de vías - enelSubte",
       "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxQaGFiZHo1eTdxaVMzbUdkZmZBbFY1RDVXN0ZGNlJwTTZyRzRsemtyZkJqblpWeVdEeEZqOW0td25KbC12cmxvM0dxSGtlV2NPY3dHalMxVWhYT2hGZkFqYXRZSHVRZVZjeUt1SjJPQy1RTlVlSlRfdUFOUzhGcmxBRU10MTFlRG1rYU02SnFLYnc4TUJwMExjVktrX09EQjNZZkxqbVBiN20?oc=5"
     }
   ],
   "ok": true,
   "sources": [
-    "enelsubte.com"
+    "enelsubte.com",
+    "news.google.com"
   ]
 }
